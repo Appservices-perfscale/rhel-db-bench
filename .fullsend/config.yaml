@@ -10,20 +10,29 @@ tracker:
             repos:
                 - fullsend-ai/fullsend
                 - fullsend-ai/agents
-runtime: codex
+runtime: pi
 roles:
-    - coder
+  - coder
+  - review
+  - fix
 agents:
   - name: code
-    runtime: codex
-    model: openai/gpt-5.6-sol
+    runtime: pi
+    model: gateway/rits/zai-org/glm-5-3
   - name: review
-    runtime: codex
-    model: openai/gpt-5.6-sol
+    runtime: pi
+    model: gateway/rits/zai-org/glm-5-3
   - name: fix
-    runtime: codex
-    model: openai/gpt-5.6-sol
-    
+    runtime: pi
+    model: gateway/rits/zai-org/glm-5-3
+
 allowed_remote_resources:
     - https://raw.githubusercontent.com/fullsend-ai/fullsend/
     - https://raw.githubusercontent.com/fullsend-ai/agents/
+inference:
+    gateway:
+        url: https://api.enmaas.devshift.net
+        auth: api-key
+        models:
+            rits/zai-org/glm-5-3:
+                api: openai-completions
