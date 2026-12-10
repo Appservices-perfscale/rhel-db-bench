@@ -12,7 +12,19 @@ tracker:
                 - fullsend-ai/agents
 runtime: pi
 roles:
-    - coder
+  - coder
+  - review
+  - fix
+agents:
+  - name: code
+    runtime: pi
+    model: gateway/rits/zai-org/glm-5-3
+  - name: review
+    runtime: pi
+    model: gateway/rits/zai-org/glm-5-3
+  - name: fix
+    runtime: pi
+    model: gateway/rits/zai-org/glm-5-3
 
 allowed_remote_resources:
     - https://raw.githubusercontent.com/fullsend-ai/fullsend/
