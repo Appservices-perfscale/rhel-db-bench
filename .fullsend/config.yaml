@@ -12,12 +12,16 @@ tracker:
                 - fullsend-ai/agents
 runtime: codex
 roles:
+    - triage
     - coder
+    - review
+    - fix
+    - retro
+    - prioritize
 agents:
-  - name: code
-    runtime: codex
-    model: openai/gpt-5.6-sol
-    
+    - name: code
+      runtime: codex
+      model: openai/gpt-5.6-sol
 allowed_remote_resources:
     - https://raw.githubusercontent.com/fullsend-ai/fullsend/
     - https://raw.githubusercontent.com/fullsend-ai/agents/
