@@ -134,11 +134,18 @@ from `os-setup.yaml` output and merges everything into one master document.
        "tpm": "1012043"
      },
      "monitoring": {
-       "bench": { "cpu_user_mean": 42.3, "mem_used_max": 285000000000 },
+       "bench": {
+         "cpu_user_mean": 42.3,
+         "max_mem_used_gib": 150.0,
+         "avg_mem_used_gib": 145.0,
+         "p95_mem_used_gib": 149.5
+       },
        "client": { "cpu_user_mean": 18.7 }
      }
    }
    ```
+
+   Memory summary fields ending in `_gib` are expressed in GiB.
 
 5. **Cleanup** — removes the temporary staging file used during the merge.
 
