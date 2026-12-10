@@ -175,9 +175,13 @@ We also run a **manual CHECKPOINT** right *before* the test starts (Play 1, step
 
 - **CPU**: `kernel.all.cpu.user`, `kernel.all.cpu.sys`, `kernel.all.cpu.idle`
 - **Memory**: `mem.util.used`, `mem.util.free`
-- **Disk (aggregate)**: `disk.all.read`, `disk.all.write`
-- **Disk (per-device)**: `disk.dev.read[nvme0n1]`, `disk.dev.write[nvme0n1]`, etc.
-- **Network (per-interface)**: `network.interface.in.bytes[eth0]`, `network.interface.out.bytes[eth0]`
+- **Disk (aggregate, IOPS)**: `disk.all.read`, `disk.all.write` — I/O operation
+  counters; pmdumptext rates are ops/s and land in the report as `*_iops`
+- **Disk (aggregate, throughput)**: `disk.all.read_bytes`, `disk.all.write_bytes` —
+  byte counters; rates are bytes/s, converted to KB/s in the report
+- **Disk (per-device)**: `disk.dev.read[nvme0n1]`, `disk.dev.write[nvme0n1]`
+  (ops/s), `disk.dev.read_bytes[nvme0n1]`, `disk.dev.write_bytes[nvme0n1]` (KB/s), etc.
+- **Network (per-interface)**: `network.interface.in.bytes[eth0]`, `network.interface.out.bytes[eth0]` (KB/s)
 
 These end up in the JSON report so you can correlate NOPM/TPM with actual resource usage.
 

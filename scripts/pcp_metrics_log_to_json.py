@@ -24,8 +24,9 @@ from typing import Any, Iterable
 
 # Without --raw, pmdumptext scales space metrics to canonical bytes.
 BYTES_PER_GIB = 1024 * 1024 * 1024
-# pmdumptext rates for disk.* in this toolchain are treated as KB/s; rough 4 KiB IOP est.
-KB_PER_4K_IOP = 4.0
+# pmdumptext rates for disk.*(read|write) are I/O operations/s (ops).
+# Throughput comes from the separate disk.*(read|write)_bytes counters (bytes/s).
+BYTES_PER_KB = 1024.0
 
 
 def _percentile(sorted_vals: list[float], pct: float) -> float:
@@ -62,15 +63,15 @@ class MetricSummary:
     max_disk_total_kbps: float = 0.0
     avg_disk_total_kbps: float = 0.0
     p95_disk_total_kbps: float = 0.0
-    max_read_iops_estimated: float = 0.0
-    avg_read_iops_estimated: float = 0.0
-    p95_read_iops_estimated: float = 0.0
-    max_write_iops_estimated: float = 0.0
-    avg_write_iops_estimated: float = 0.0
-    p95_write_iops_estimated: float = 0.0
-    max_iops_estimated: float = 0.0
-    avg_iops_estimated: float = 0.0
-    p95_iops_estimated: float = 0.0
+    max_read_iops: float = 0.0
+    avg_read_iops: float = 0.0
+    p95_read_iops: float = 0.0
+    max_write_iops: float = 0.0
+    avg_write_iops: float = 0.0
+    p95_write_iops: float = 0.0
+    max_total_iops: float = 0.0
+    avg_total_iops: float = 0.0
+    p95_total_iops: float = 0.0
     max_mem_used_gib: float = 0.0
     avg_mem_used_gib: float = 0.0
     p95_mem_used_gib: float = 0.0
@@ -140,14 +141,8 @@ def _cpu_util_percent(
     return round(user + sys_v, 2)
 
 
-def _kbps_to_iops_est(kbps: float | None) -> float | None:
-    if kbps is None:
-        return None
-    return round(kbps / KB_PER_4K_IOP, 2)
-
-
-# PCP reports byte rates; store kilobytes/s as *_kbps alongside disk metrics.
-BYTES_PER_KB = 1024.0
+# PCP reports byte rates for network/disk *_bytes metrics; convert to KB/s.
+# disk.*(read|write) without _bytes are I/O operation counters (ops/s), kept as IOPS.
 
 
 def _parse_network_metric(name: str) -> tuple[str, str] | None:
@@ -167,21 +162,25 @@ def _network_sample_key(iface: str, direction: str) -> str:
     return f"network_interface_{safe}_{direction}_kbps"
 
 
-def _parse_disk_dev_metric(name: str) -> tuple[str, str] | None:
-    """If name is disk.dev.{read,write}[devname], return (devname, 'read'|'write')."""
+def _parse_disk_dev_metric(name: str) -> tuple[str, str, str] | None:
+    """
+    Match disk.dev.{read,write}[dev] (ops/s) or disk.dev.{read,write}_bytes[dev]
+    (bytes/s) and return (devname, 'read'|'write', 'iops'|'kbps').
+    """
     m = re.match(
-        r"disk\.dev\.(read|write)\[([^\]]+)\]",
+        r"disk\.dev\.(read|write)(_bytes)?\[([^\]]+)\]",
         name.strip(),
     )
     if not m:
         return None
-    direction, dev = m.group(1), m.group(2)
-    return dev, direction
+    direction, byts, dev = m.group(1), m.group(2), m.group(3)
+    kind = "kbps" if byts else "iops"
+    return dev, direction, kind
 
 
-def _disk_dev_sample_key(dev: str, direction: str) -> str:
+def _disk_dev_sample_key(dev: str, direction: str, kind: str) -> str:
     safe = re.sub(r"[^\w\-]+", "_", dev.strip()).strip("_") or "dev"
-    return f"disk_dev_{safe}_{direction}_kbps"
+    return f"disk_dev_{safe}_{direction}_{kind}"
 
 
 def _bytes_rate_to_kbps(raw: float) -> float:
@@ -224,17 +223,20 @@ def _summarize_network(
 def _summarize_disk_devices(
     samples: list[dict[str, Any]], metric_names: list[str] | None
 ) -> dict[str, Any]:
-    """Per-device max/avg read/write KB/s and estimated IOPS."""
+    """
+    Per-device max/avg read/write KB/s (from disk.dev.*_bytes) and IOPS
+    (from disk.dev.* operation counters).
+    """
     if not metric_names:
         return {}
-    pairs: list[tuple[str, str, str]] = []
+    triples: list[tuple[str, str, str]] = []
     for m in metric_names:
         pr = _parse_disk_dev_metric(m)
         if pr:
-            dev, direction = pr
-            pairs.append((m, dev, direction))
+            dev, direction, kind = pr
+            triples.append((dev, direction, kind))
 
-    if not pairs:
+    if not triples:
         return {}
 
     def avg(xs: Iterable[float]) -> float:
@@ -242,25 +244,24 @@ def _summarize_disk_devices(
         return round(sum(xs) / len(xs), 2) if xs else 0.0
 
     out: dict[str, Any] = {}
-    for _mname, dev, direction in pairs:
-        jkey = _disk_dev_sample_key(dev, direction)
+    for dev, direction, kind in triples:
+        jkey = _disk_dev_sample_key(dev, direction, kind)
         vals = [float(s[jkey]) for s in samples if jkey in s]
         if not vals:
             continue
         sec = out.setdefault(dev, {})
-        sec[f"max_{direction}_kbps"] = round(max(vals), 3)
-        sec[f"avg_{direction}_kbps"] = avg(vals)
-        iops_vals = [round(v / KB_PER_4K_IOP, 2) for v in vals]
-        sec[f"max_{direction}_iops_estimated"] = round(max(iops_vals), 2)
-        sec[f"avg_{direction}_iops_estimated"] = avg(iops_vals)
+        sec[f"max_{direction}_{kind}"] = round(max(vals), 2)
+        sec[f"avg_{direction}_{kind}"] = avg(vals)
 
     for dev, sec in out.items():
-        r_max = sec.get("max_read_iops_estimated", 0.0)
-        w_max = sec.get("max_write_iops_estimated", 0.0)
-        r_avg = sec.get("avg_read_iops_estimated", 0.0)
-        w_avg = sec.get("avg_write_iops_estimated", 0.0)
-        sec["max_total_iops_estimated"] = round(r_max + w_max, 2)
-        sec["avg_total_iops_estimated"] = round(r_avg + w_avg, 2)
+        for kind in ("iops", "kbps"):
+            r_max = sec.get(f"max_read_{kind}", 0.0)
+            w_max = sec.get(f"max_write_{kind}", 0.0)
+            r_avg = sec.get(f"avg_read_{kind}", 0.0)
+            w_avg = sec.get(f"avg_write_{kind}", 0.0)
+            if f"max_read_{kind}" in sec or f"max_write_{kind}" in sec:
+                sec[f"max_total_{kind}"] = round(r_max + w_max, 2)
+                sec[f"avg_total_{kind}"] = round(r_avg + w_avg, 2)
 
     return out
 
@@ -303,21 +304,26 @@ def _row_to_sample(
     if mf is not None:
         sample["mem_free_gib"] = round(mf / BYTES_PER_GIB, 2)
 
+    # disk.all.read/write are I/O operation counters: pmdumptext rates = ops/s.
+    # Throughput comes from disk.all.*_bytes counter rates (bytes/s).
     dr = by_name.get("disk.all.read")
     dw = by_name.get("disk.all.write")
     if dr is not None:
-        sample["disk_all_read_kbps"] = round(dr, 2)
+        sample["disk_all_read_iops"] = round(dr, 2)
     if dw is not None:
-        sample["disk_all_write_kbps"] = round(dw, 2)
+        sample["disk_all_write_iops"] = round(dw, 2)
     if dr is not None and dw is not None:
-        total_kbps = dr + dw
-        sample["disk_all_total_kbps"] = round(total_kbps, 2)
-        sample["disk_read_iops_estimated"] = _kbps_to_iops_est(dr)
-        sample["disk_write_iops_estimated"] = _kbps_to_iops_est(dw)
-        # Match legacy reports: total IOPs from combined KB/s before per-direction rounding.
-        sample["disk_total_iops_estimated"] = round(
-            total_kbps / KB_PER_4K_IOP, 2
-        )
+        sample["disk_all_total_iops"] = round(dr + dw, 2)
+
+    drb = by_name.get("disk.all.read_bytes")
+    dwb = by_name.get("disk.all.write_bytes")
+    if drb is not None:
+        sample["disk_all_read_kbps"] = _bytes_rate_to_kbps(drb)
+    if dwb is not None:
+        sample["disk_all_write_kbps"] = _bytes_rate_to_kbps(dwb)
+    if drb is not None and dwb is not None:
+        # Match legacy reports: totals from combined bytes/s before per-direction rounding.
+        sample["disk_all_total_kbps"] = _bytes_rate_to_kbps(drb + dwb)
 
     for mname in metric_names:
         pr = _parse_network_metric(mname)
@@ -329,10 +335,11 @@ def _row_to_sample(
             continue
         dd = _parse_disk_dev_metric(mname)
         if dd:
-            dev, direction = dd
+            dev, direction, kind = dd
             raw = by_name.get(mname)
             if raw is not None:
-                sample[_disk_dev_sample_key(dev, direction)] = round(raw, 2)
+                val = _bytes_rate_to_kbps(raw) if kind == "kbps" else round(raw, 2)
+                sample[_disk_dev_sample_key(dev, direction, kind)] = val
 
     return sample
 
@@ -361,20 +368,30 @@ def _summarize(samples: list[dict[str, Any]]) -> MetricSummary:
             cpu_user_vals.append(float(row["cpu_user"]))
         if "cpu_sys" in row:
             cpu_sys_vals.append(float(row["cpu_sys"]))
-        if all(k in row for k in ("disk_all_read_kbps", "disk_all_write_kbps")):
+        has_kbps = all(
+            k in row for k in ("disk_all_read_kbps", "disk_all_write_kbps")
+        )
+        has_iops = all(
+            k in row for k in ("disk_all_read_iops", "disk_all_write_iops")
+        )
+        if has_kbps or has_iops:
             disk_rows += 1
+        if has_kbps:
             dr = float(row["disk_all_read_kbps"])
             dw = float(row["disk_all_write_kbps"])
             disk_read.append(dr)
             disk_write.append(dw)
-            dt = float(row.get("disk_all_total_kbps", dr + dw))
-            disk_total.append(dt)
-            if "disk_read_iops_estimated" in row:
-                read_iops.append(float(row["disk_read_iops_estimated"]))
-            if "disk_write_iops_estimated" in row:
-                write_iops.append(float(row["disk_write_iops_estimated"]))
-            if "disk_total_iops_estimated" in row:
-                total_iops.append(float(row["disk_total_iops_estimated"]))
+            disk_total.append(
+                float(row.get("disk_all_total_kbps", dr + dw))
+            )
+        if has_iops:
+            ri = float(row["disk_all_read_iops"])
+            wi = float(row["disk_all_write_iops"])
+            read_iops.append(ri)
+            write_iops.append(wi)
+            total_iops.append(
+                float(row.get("disk_all_total_iops", ri + wi))
+            )
         if "mem_used_gib" in row and "mem_free_gib" in row:
             mem_rows += 1
             mem_used.append(float(row["mem_used_gib"]))
@@ -421,19 +438,19 @@ def _summarize(samples: list[dict[str, Any]]) -> MetricSummary:
         ms.p95_disk_total_kbps = _percentile(s, 95)
     if read_iops:
         s = sorted(read_iops)
-        ms.max_read_iops_estimated = round(max(read_iops), 2)
-        ms.avg_read_iops_estimated = avg(read_iops)
-        ms.p95_read_iops_estimated = _percentile(s, 95)
+        ms.max_read_iops = round(max(read_iops), 2)
+        ms.avg_read_iops = avg(read_iops)
+        ms.p95_read_iops = _percentile(s, 95)
     if write_iops:
         s = sorted(write_iops)
-        ms.max_write_iops_estimated = round(max(write_iops), 2)
-        ms.avg_write_iops_estimated = avg(write_iops)
-        ms.p95_write_iops_estimated = _percentile(s, 95)
+        ms.max_write_iops = round(max(write_iops), 2)
+        ms.avg_write_iops = avg(write_iops)
+        ms.p95_write_iops = _percentile(s, 95)
     if total_iops:
         s = sorted(total_iops)
-        ms.max_iops_estimated = round(max(total_iops), 2)
-        ms.avg_iops_estimated = avg(total_iops)
-        ms.p95_iops_estimated = _percentile(s, 95)
+        ms.max_total_iops = round(max(total_iops), 2)
+        ms.avg_total_iops = avg(total_iops)
+        ms.p95_total_iops = _percentile(s, 95)
     if mem_used:
         s = sorted(mem_used)
         ms.max_mem_used_gib = round(max(mem_used), 2)
