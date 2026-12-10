@@ -1,0 +1,8 @@
+# pmdumptext disk rate sample log (rate conversion on):
+#   disk.all.read / disk.all.write          -> I/O operations/s (count metrics)
+#   disk.all.read_bytes / disk.all.write_bytes -> bytes/s (space metrics, canonical bytes)
+#   disk.dev.read[nvme0n1] / disk.dev.write[nvme0n1] -> operations/s
+#   disk.dev.read_bytes[nvme0n1] / disk.dev.write_bytes[nvme0n1] -> bytes/s
+# Columns are tab-separated, one sample per line.
+Thu Oct 22 06:12:13 2026	400.0	2500.0	2048000	409600	400.0	2500.0	2048000	409600
+Thu Oct 22 06:12:17 2026	600.0	3000.0	2097152	512000	600.0	3000.0	2097152	512000

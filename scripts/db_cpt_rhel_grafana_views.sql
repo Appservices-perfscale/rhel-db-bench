@@ -39,9 +39,11 @@ SELECT
     (d.data->'monitoring'->'bench'->>'avg_disk_read_kbps')::numeric AS bench_disk_read_avg_kbps,
     (d.data->'monitoring'->'bench'->>'avg_disk_write_kbps')::numeric AS bench_disk_write_avg_kbps,
     (d.data->'monitoring'->'bench'->>'avg_disk_total_kbps')::numeric AS bench_disk_total_avg_kbps,
-    (d.data->'monitoring'->'bench'->>'avg_iops_estimated')::numeric AS bench_iops_avg,
-    (d.data->'monitoring'->'bench'->>'avg_read_iops_estimated')::numeric AS bench_read_iops_avg,
-    (d.data->'monitoring'->'bench'->>'avg_write_iops_estimated')::numeric AS bench_write_iops_avg,
+    -- Disk totals: *_kbps come from disk.all.*_bytes rates (bytes/s -> KB/s);
+    -- *_iops come from disk.all.read|write operation counter rates (ops/s).
+    (d.data->'monitoring'->'bench'->>'avg_total_iops')::numeric AS bench_iops_avg,
+    (d.data->'monitoring'->'bench'->>'avg_read_iops')::numeric AS bench_read_iops_avg,
+    (d.data->'monitoring'->'bench'->>'avg_write_iops')::numeric AS bench_write_iops_avg,
     (
         SELECT coalesce(sum((value->>'avg_in_kbps')::numeric), 0)
         FROM jsonb_each(
@@ -70,7 +72,7 @@ SELECT
     (d.data->'monitoring'->'client'->>'avg_disk_read_kbps')::numeric AS client_disk_read_avg_kbps,
     (d.data->'monitoring'->'client'->>'avg_disk_write_kbps')::numeric AS client_disk_write_avg_kbps,
     (d.data->'monitoring'->'client'->>'avg_disk_total_kbps')::numeric AS client_disk_total_avg_kbps,
-    (d.data->'monitoring'->'client'->>'avg_iops_estimated')::numeric AS client_iops_avg,
+    (d.data->'monitoring'->'client'->>'avg_total_iops')::numeric AS client_iops_avg,
     (
         SELECT coalesce(sum((value->>'avg_in_kbps')::numeric), 0)
         FROM jsonb_each(

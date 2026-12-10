@@ -7,7 +7,7 @@
     - pcp_pmdumptext_metrics is not defined
     - (_metrics_disk_dev_pairs | default([]) | length) == 0
   ansible.builtin.set_fact:
-    _metrics_disk_dev_pairs: "{{ _metrics_disk_dev_pairs | default([]) + ['disk.dev.read[' ~ item ~ ']', 'disk.dev.write[' ~ item ~ ']'] }}"
+    _metrics_disk_dev_pairs: "{{ _metrics_disk_dev_pairs | default([]) + ['disk.dev.read[' ~ item ~ ']', 'disk.dev.write[' ~ item ~ ']', 'disk.dev.read_bytes[' ~ item ~ ']', 'disk.dev.write_bytes[' ~ item ~ ']'] }}"
   loop: "{{ _pcp_disk_dev_list }}"
 
 - name: Resolve effective network interfaces for PCP metrics

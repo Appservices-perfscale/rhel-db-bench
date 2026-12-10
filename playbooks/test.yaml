@@ -37,6 +37,8 @@
       - mem.util.free
       - disk.all.read
       - disk.all.write
+      - disk.all.read_bytes
+      - disk.all.write_bytes
   tasks:
     # Play vars are not reliably visible via hostvars to later plays; persist for the report play on localhost.
     - name: Persist benchmark run id and OS version tag on bench host
@@ -127,6 +129,8 @@
       - mem.util.free
       - disk.all.read
       - disk.all.write
+      - disk.all.read_bytes
+      - disk.all.write_bytes
   tasks:
     - name: Require HammerDB container image from setup.yaml
       ansible.builtin.command: podman image exists {{ hammerdb_container_image }}
