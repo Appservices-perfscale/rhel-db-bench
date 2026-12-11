@@ -185,6 +185,30 @@ We also run a **manual CHECKPOINT** right *before* the test starts (Play 1, step
 
 These end up in the JSON report so you can correlate NOPM/TPM with actual resource usage.
 
+### Report JSON schema versioning
+
+The monitoring blocks of the run report / `master.json` are a **versioned contract
+keyed on `schema_version`** — every monitoring summary block written by
+[`scripts/pcp_metrics_log_to_json.py`](../scripts/pcp_metrics_log_to_json.py)
+carries this integer key:
+
+- **`schema_version: 2`** (since the #10 disk-unit fix): disk summary keys are
+  `avg_{read,write,total}_iops` / `max_*` / `p95_*` (real ops/s from the
+  operation counters); sample keys `disk_all_*_iops` (ops/s) and
+  `disk_all_*_kbps` (true KB/s from `disk.all.*_bytes`),
+  `disk_dev_<dev>_{read,write,total}_{iops,kbps}` likewise; throughput and
+  IOPS summary fields are JSON `null` (never `0.0`) when the capture lacks
+  the corresponding disk series.
+- **No `schema_version` key** (legacy, pre-#10 archives): disk values follow
+  the old shape — `avg_*_iops_estimated` summaries (divided-by-4 estimates)
+  and `avg_disk_*_kbps` / disk sample values that are actually ops/s
+  (mislabeled as KB/s).
+
+Out-of-tree consumers of the archived report JSON must branch on
+`schema_version` to tell the two eras apart; the repo's own consumers (the
+views SQL and the Grafana dashboard) do this via the era-flag columns derived
+from the marker (see [grafana.md](grafana.md)).
+
 ---
 
 ## cleanup.yaml — Between Runs

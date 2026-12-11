@@ -117,11 +117,24 @@
         kept=$((kept + 1))
         continue
       fi
-      # Instance-qualified name (e.g. disk.dev.read[nvme0n1]): pmdumptext
-      # resolves the full "metric[instance]" name, so the configured instance
-      # must also be reported for the base metric — pminfo -f lists it as
-      # inst [N or "instance"] — otherwise the name is dropped too.
-      if "$PMINFO" -f "$base" 2>/dev/null | grep -Fq "\"${inst}\""; then
+      # Instance-qualified name (e.g. disk.dev.read[nvme0n1], or a numeric
+      # instance id such as disk.dev.read[0] via the pcp_pmdumptext_metrics
+      # override): pmdumptext resolves the full "metric[instance]" name, so the
+      # configured instance must also be reported for the base metric — pminfo
+      # -f lists each instance as: inst [N or "name"] — otherwise the name is
+      # dropped too. The quoted form matches instance names; a purely numeric
+      # qualifier selects the numeric instance id, so it is matched against
+      # the inst [N or ...] form instead of never matching the quoted-name
+      # pattern.
+      pminfo_f=$("$PMINFO" -f "$base" 2>/dev/null || true)
+      instance_ok=0
+      if printf '%s\n' "$pminfo_f" | grep -Fq "\"${inst}\""; then
+        instance_ok=1
+      elif [[ "$inst" =~ ^[0-9]+$ ]] &&
+           printf '%s\n' "$pminfo_f" | grep -Fq "inst [${inst} or "; then
+        instance_ok=1
+      fi
+      if [ "$instance_ok" -eq 1 ]; then
         printf '%s\n' "$name"
         kept=$((kept + 1))
       else

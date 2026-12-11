@@ -56,8 +56,11 @@ fake zero traffic.
 The view handles both eras:
 
 - The IOPS view columns fall back to the legacy `*_iops_estimated` keys for
-  pre-cutover rows (relative comparisons stay usable; absolute values are
-  divided-by-4 estimates).
+  pre-cutover rows only (relative comparisons stay usable; absolute values
+  are divided-by-4 estimates). The fallback is gated on the absence of the
+  `schema_version` marker: a schema-2 hybrid row (an old report re-processed
+  with `--base-json` where the new capture lacks disk data) renders no data
+  instead of the stale estimate.
 - `bench_has_legacy_disk_iops_estimate` / `client_has_legacy_disk_iops_estimate`
   mark rows whose disk throughput/IOPS columns come from the pre-cutover units,
   so dashboards can annotate or filter them when mixing eras in one panel. The
@@ -69,6 +72,23 @@ The view handles both eras:
   panels, so pre-cutover values never mix with post-fix ones; those
   era-filtered queries reference the new flag columns, so the dashboard and
   the view must be deployed together (see [Import](#import)).
+
+### Era-heterogeneous view columns (ad-hoc and third-party queries)
+
+The view keeps the pre-existing column names, so consumers that skip the
+flags read unit-inconsistent data across the cutover. These exported columns
+of `db_cpt_rhel_runs_v` are **unit-heterogeneous by row era**:
+
+| Exported column | Pre-cutover rows (era flag `true`) | Post-cutover rows (era flag `false`) |
+|-----------------|------------------------------------|--------------------------------------|
+| `bench_disk_{read,write,total}_avg_kbps`, `client_disk_{read,write,total}_avg_kbps` | ops/s values mislabeled as KB/s | true KB/s (from `disk.*_bytes`) |
+| `bench_{read,write,}iops_avg`, `client_iops_avg` | divided-by-4 IOPS estimates | real ops/s |
+
+Any query that aggregates, averages, or plots these columns **must** consult
+`{bench,client}_has_legacy_disk_iops_estimate` (or branch on the row's
+`schema_version` marker) and must not mix values across eras into one
+series/axes; the shipped dashboard's era-filtered panels are the reference
+pattern.
 
 ## Getting data in
 

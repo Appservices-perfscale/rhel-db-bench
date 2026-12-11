@@ -8,6 +8,26 @@ Each log file is parsed independently:
 
 Parsed blocks are deep-merged with existing objects so Ansible metadata
 (capture flags, metric names, intervals) is preserved alongside summary/samples.
+
+Schema contract (report/master.json monitoring blocks): every monitoring
+summary block this tool emits carries an integer "schema_version" key — the
+exported report JSON is a versioned contract keyed on it, so out-of-tree
+consumers of the archived report/master.json surface can detect the era and
+migrate. Version 2 (emitted since the issue #10 disk-unit fix):
+  - summary keys are renamed: "avg_read_iops_estimated"/"avg_write_iops_estimated"
+    -> "avg_read_iops"/"avg_write_iops", "avg_iops_estimated" -> "avg_total_iops"
+    (max_/p95_ likewise) and are real ops/s from disk.all.* operation
+    counter rates; per-device sample keys split into "disk_dev_<dev>_*_iops"
+    (ops/s) and "disk_dev_<dev>_*_kbps" (true KB/s from disk.dev.*_bytes rates);
+    "disk_all_*_iops" (ops/s) and "disk_all_*_kbps" (true KB/s from
+    disk.all.*_bytes) carry the aggregate series; "avg_disk_*_kbps" summary
+    fields are bytes/s / 1024 from the *_bytes counters, JSON null when no
+    *_bytes series were captured (never fake zeros).
+Summaries without a "schema_version" key are legacy (pre-2): their
+"avg_*_iops_estimated" fields are divided-by-4 estimates and their
+"avg_disk_*_kbps" and disk sample values are ops/s rates mislabeled as KB/s.
+In-repo consumers (scripts/db_cpt_rhel_grafana_views.sql and the Grafana
+dashboard) bridge both eras via the schema_version-derived era flags.
 """
 
 from __future__ import annotations
