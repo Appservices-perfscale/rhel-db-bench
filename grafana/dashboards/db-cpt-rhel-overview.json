@@ -123,7 +123,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT\n  run_started AS time,\n  nopm AS value,\n  'NOPM @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = '${baseline_rhel}'\n  AND virtual_users::text ~ '${virtual_users:regex}'\nORDER BY time",
+          "rawSql": "SELECT\n  run_started AS time,\n  nopm AS value,\n  'NOPM @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = ${baseline_rhel:sqlstring}\n  AND virtual_users::text ~ '${virtual_users:regex}'\nORDER BY time",
           "refId": "A"
         }
       ],
@@ -218,7 +218,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT\n  run_started AS time,\n  nopm AS value,\n  'NOPM @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = '${compare_rhel}'\n  AND virtual_users::text ~ '${virtual_users:regex}'\nORDER BY time",
+          "rawSql": "SELECT\n  run_started AS time,\n  nopm AS value,\n  'NOPM @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = ${compare_rhel:sqlstring}\n  AND virtual_users::text ~ '${virtual_users:regex}'\nORDER BY time",
           "refId": "A"
         }
       ],
@@ -313,7 +313,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT\n  run_started AS time,\n  tpm AS value,\n  'TPM @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = '${baseline_rhel}'\n  AND virtual_users::text ~ '${virtual_users:regex}'\nORDER BY time",
+          "rawSql": "SELECT\n  run_started AS time,\n  tpm AS value,\n  'TPM @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = ${baseline_rhel:sqlstring}\n  AND virtual_users::text ~ '${virtual_users:regex}'\nORDER BY time",
           "refId": "A"
         }
       ],
@@ -408,7 +408,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT\n  run_started AS time,\n  tpm AS value,\n  'TPM @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = '${compare_rhel}'\n  AND virtual_users::text ~ '${virtual_users:regex}'\nORDER BY time",
+          "rawSql": "SELECT\n  run_started AS time,\n  tpm AS value,\n  'TPM @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = ${compare_rhel:sqlstring}\n  AND virtual_users::text ~ '${virtual_users:regex}'\nORDER BY time",
           "refId": "A"
         }
       ],
@@ -505,7 +505,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT\n  run_started AS time,\n  CASE WHEN pass_fail = 'PASS' THEN 1 WHEN pass_fail = 'FAIL' THEN 0 END AS value,\n  'result @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = '${baseline_rhel}'\n  AND virtual_users::text ~ '${virtual_users:regex}'\n  AND pass_fail IS NOT NULL\nORDER BY time",
+          "rawSql": "SELECT\n  run_started AS time,\n  CASE WHEN pass_fail = 'PASS' THEN 1 WHEN pass_fail = 'FAIL' THEN 0 END AS value,\n  'result @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = ${baseline_rhel:sqlstring}\n  AND virtual_users::text ~ '${virtual_users:regex}'\n  AND pass_fail IS NOT NULL\nORDER BY time",
           "refId": "A"
         }
       ],
@@ -602,7 +602,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT\n  run_started AS time,\n  CASE WHEN pass_fail = 'PASS' THEN 1 WHEN pass_fail = 'FAIL' THEN 0 END AS value,\n  'result @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = '${compare_rhel}'\n  AND virtual_users::text ~ '${virtual_users:regex}'\n  AND pass_fail IS NOT NULL\nORDER BY time",
+          "rawSql": "SELECT\n  run_started AS time,\n  CASE WHEN pass_fail = 'PASS' THEN 1 WHEN pass_fail = 'FAIL' THEN 0 END AS value,\n  'result @ ' || virtual_users AS metric\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND bench_rhel_release = ${compare_rhel:sqlstring}\n  AND virtual_users::text ~ '${virtual_users:regex}'\n  AND pass_fail IS NOT NULL\nORDER BY time",
           "refId": "A"
         }
       ],
@@ -775,7 +775,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    nopm\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN nopm END) AS \"NOPM (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN nopm END) AS \"NOPM (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
+          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    nopm\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN (${baseline_rhel:sqlstring}, ${compare_rhel:sqlstring})\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = ${baseline_rhel:sqlstring} THEN nopm END) AS \"NOPM (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = ${compare_rhel:sqlstring} THEN nopm END) AS \"NOPM (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
           "refId": "A"
         }
       ],
@@ -935,7 +935,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n  virtual_users::int AS vu,\n    bench_rhel_release,\n    tpm\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN tpm END) AS \"TPM (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN tpm END) AS \"TPM (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
+          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n  virtual_users::int AS vu,\n    bench_rhel_release,\n    tpm\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN (${baseline_rhel:sqlstring}, ${compare_rhel:sqlstring})\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = ${baseline_rhel:sqlstring} THEN tpm END) AS \"TPM (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = ${compare_rhel:sqlstring} THEN tpm END) AS \"TPM (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
           "refId": "A"
         }
       ],
@@ -1101,7 +1101,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_cpu_max_pct\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN bench_cpu_max_pct END) AS \"max CPU % (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN bench_cpu_max_pct END) AS \"max CPU % (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
+          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_cpu_max_pct\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN (${baseline_rhel:sqlstring}, ${compare_rhel:sqlstring})\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = ${baseline_rhel:sqlstring} THEN bench_cpu_max_pct END) AS \"max CPU % (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = ${compare_rhel:sqlstring} THEN bench_cpu_max_pct END) AS \"max CPU % (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
           "refId": "A"
         }
       ],
@@ -1261,7 +1261,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_read_iops_avg\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n    AND NOT bench_has_legacy_disk_iops_estimate\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN bench_read_iops_avg END) AS \"avg Read IOPS (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN bench_read_iops_avg END) AS \"avg Read IOPS (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
+          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_read_iops_avg\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN (${baseline_rhel:sqlstring}, ${compare_rhel:sqlstring})\n    AND NOT bench_has_legacy_disk_iops_estimate\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = ${baseline_rhel:sqlstring} THEN bench_read_iops_avg END) AS \"avg Read IOPS (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = ${compare_rhel:sqlstring} THEN bench_read_iops_avg END) AS \"avg Read IOPS (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
           "refId": "A"
         }
       ],
@@ -1422,7 +1422,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_net_in_avg_kbps\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN bench_net_in_avg_kbps END) AS \"Net In KB/s (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN bench_net_in_avg_kbps END) AS \"Net In KB/s (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
+          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_net_in_avg_kbps\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN (${baseline_rhel:sqlstring}, ${compare_rhel:sqlstring})\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = ${baseline_rhel:sqlstring} THEN bench_net_in_avg_kbps END) AS \"Net In KB/s (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = ${compare_rhel:sqlstring} THEN bench_net_in_avg_kbps END) AS \"Net In KB/s (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
           "refId": "A"
         }
       ],
@@ -1582,7 +1582,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_net_out_avg_kbps\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN bench_net_out_avg_kbps END) AS \"Net Out KB/s (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN bench_net_out_avg_kbps END) AS \"Net Out KB/s (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
+          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_net_out_avg_kbps\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN (${baseline_rhel:sqlstring}, ${compare_rhel:sqlstring})\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = ${baseline_rhel:sqlstring} THEN bench_net_out_avg_kbps END) AS \"Net Out KB/s (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = ${compare_rhel:sqlstring} THEN bench_net_out_avg_kbps END) AS \"Net Out KB/s (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
           "refId": "A"
         }
       ],
@@ -1742,7 +1742,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    client_net_out_avg_kbps\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN client_net_out_avg_kbps END) AS \"Client Net Out KB/s (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN client_net_out_avg_kbps END) AS \"Client Net Out KB/s (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
+          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    client_net_out_avg_kbps\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN (${baseline_rhel:sqlstring}, ${compare_rhel:sqlstring})\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = ${baseline_rhel:sqlstring} THEN client_net_out_avg_kbps END) AS \"Client Net Out KB/s (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = ${compare_rhel:sqlstring} THEN client_net_out_avg_kbps END) AS \"Client Net Out KB/s (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
           "refId": "A"
         }
       ],
@@ -1902,7 +1902,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_write_iops_avg\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n    AND NOT bench_has_legacy_disk_iops_estimate\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN bench_write_iops_avg END) AS \"avg Write IOPS (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN bench_write_iops_avg END) AS \"avg Write IOPS (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
+          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_write_iops_avg\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN (${baseline_rhel:sqlstring}, ${compare_rhel:sqlstring})\n    AND NOT bench_has_legacy_disk_iops_estimate\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = ${baseline_rhel:sqlstring} THEN bench_write_iops_avg END) AS \"avg Write IOPS (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = ${compare_rhel:sqlstring} THEN bench_write_iops_avg END) AS \"avg Write IOPS (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
           "refId": "A"
         }
       ],
