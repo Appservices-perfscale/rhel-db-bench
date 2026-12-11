@@ -41,10 +41,14 @@ SELECT
     (d.data->'monitoring'->'bench'->>'avg_disk_total_kbps')::numeric AS bench_disk_total_avg_kbps,
     -- Disk totals: *_kbps come from disk.all.*_bytes rates (bytes/s -> KB/s);
     -- *_iops come from disk.all.read|write operation counter rates (ops/s).
-    -- Rows captured before the #10 disk-unit fix only carry legacy *_iops_estimated
-    -- keys (divided-by-4 estimates) and avg_disk_*_kbps values that were actually
-    -- ops/s; the flag lets dashboards annotate or filter those pre-cutover rows.
-    coalesce(d.data->'monitoring'->'bench' ? 'avg_iops_estimated', false) AS bench_has_legacy_disk_iops_estimate,
+    -- Era detection uses the schema_version marker, not survival of the legacy
+    -- avg_iops_estimated key: re-processing an old report with --base-json
+    -- deep-merges the new summary over the old one and can leave stale legacy
+    -- keys next to real avg_*_iops keys, so key presence would mis-flag such a
+    -- genuinely post-cutover hybrid row as legacy and hide its real IOPS from
+    -- the era-filtered panels. schema_version is present in every summary the
+    -- #10-era converter emits and absent only in pre-#10 rows.
+    coalesce(NOT (d.data->'monitoring'->'bench' ? 'schema_version'), false) AS bench_has_legacy_disk_iops_estimate,
     coalesce(
         d.data->'monitoring'->'bench'->>'avg_total_iops',
         d.data->'monitoring'->'bench'->>'avg_iops_estimated'
@@ -85,7 +89,7 @@ SELECT
     (d.data->'monitoring'->'client'->>'avg_disk_read_kbps')::numeric AS client_disk_read_avg_kbps,
     (d.data->'monitoring'->'client'->>'avg_disk_write_kbps')::numeric AS client_disk_write_avg_kbps,
     (d.data->'monitoring'->'client'->>'avg_disk_total_kbps')::numeric AS client_disk_total_avg_kbps,
-    coalesce(d.data->'monitoring'->'client' ? 'avg_iops_estimated', false) AS client_has_legacy_disk_iops_estimate,
+    coalesce(NOT (d.data->'monitoring'->'client' ? 'schema_version'), false) AS client_has_legacy_disk_iops_estimate,
     coalesce(
         d.data->'monitoring'->'client'->>'avg_total_iops',
         d.data->'monitoring'->'client'->>'avg_iops_estimated'

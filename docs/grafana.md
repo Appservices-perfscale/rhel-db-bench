@@ -9,7 +9,14 @@ Side-by-side comparison of CPT runs across two bench RHEL versions.
 3. Point it at your PostgreSQL datasource (export UID is `dekgyz85doxdse`; remap if needed)
 4. Import (overwrite if replacing an older board)
 
-Apply the view if you have not yet:
+**Required pairing:** the updated dashboard queries the era-flag columns
+(`bench_has_legacy_disk_iops_estimate` / `client_has_legacy_disk_iops_estimate`)
+added to `db_cpt_rhel_runs_v` by this repo's view. Re-applying
+`scripts/db_cpt_rhel_grafana_views.sql` is a **mandatory prerequisite** for
+this dashboard version: against a database still running the previously
+deployed view, the era-filtered panels fail with "column does not exist".
+Apply the view before (or together with) importing the dashboard — the two
+must be deployed as a pair:
 
 ```bash
 psql -h HOST -U USER -d DATABASE -f scripts/db_cpt_rhel_grafana_views.sql
@@ -42,7 +49,8 @@ Post-fix runs emit real `avg_read_iops` / `avg_write_iops` / `avg_total_iops` (o
 and true KB/s throughput from the `disk.*_bytes` counters, plus a
 `schema_version` marker (2) in each monitoring summary block. Runs captured
 without the `*_bytes` counters (count-only captures) emit `null` throughput
-summary fields instead of zeros, so throughput panels show no data rather than
+summary fields instead of zeros, and captures with no disk counters at all
+emit `null` IOPS summary fields too, so the panels show no data rather than
 fake zero traffic.
 
 The view handles both eras:
@@ -53,8 +61,14 @@ The view handles both eras:
 - `bench_has_legacy_disk_iops_estimate` / `client_has_legacy_disk_iops_estimate`
   mark rows whose disk throughput/IOPS columns come from the pre-cutover units,
   so dashboards can annotate or filter them when mixing eras in one panel. The
-  shipped dashboard filters these rows out of its IOPS and disk-throughput
-  panels, so pre-cutover values never mix with post-fix ones.
+  flags key on the absence of the `schema_version` marker — not merely on
+  survival of the legacy `avg_iops_estimated` key, which re-processing an old
+  report with `--base-json` preserves next to the real keys — so a
+  re-processed post-cutover run is never mis-flagged as legacy. The shipped
+  dashboard filters pre-cutover rows out of its IOPS and disk-throughput
+  panels, so pre-cutover values never mix with post-fix ones; those
+  era-filtered queries reference the new flag columns, so the dashboard and
+  the view must be deployed together (see [Import](#import)).
 
 ## Getting data in
 
