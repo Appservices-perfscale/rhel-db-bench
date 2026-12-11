@@ -29,7 +29,9 @@
   # a single one is unknown (e.g. a PCP/PMDA version lacking the *_bytes metrics,
   # or an instance-qualified name whose device/interface does not exist on this
   # host), silently losing the whole capture. Validate with pminfo first and drop
-  # the unavailable names instead; fail loudly when nothing resolves.
+  # malformed or unavailable names instead; fail loudly when nothing remains.
+  # Validated names are emitted one per line for stdout_lines, so a name can
+  # never be corrupted by re-splitting on whitespace.
   when: pcp_capture_enable | default(true) | bool
   ansible.builtin.shell: |
     set -euo pipefail
@@ -43,42 +45,79 @@
       echo "pminfo not found — run playbooks/setup.yaml first (pcp)" >&2
       exit 1
     fi
-    available=""
+    kept=0
     dropped=""
+    # A well-formed entry is 'base' or 'base[instance]': no whitespace, and a
+    # bracketed entry carries a single balanced '[...]' with nothing after the
+    # closing ']'. Malformed entries are dropped here instead of reaching
+    # pmdumptext, where even one bad name aborts the whole capture.
     for name in {{ _metrics_pmdumptext_names | map('quote') | join(' ') }}; do
+      valid=1
+      case "$name" in
+        ""|*[[:space:]]*)
+          valid=0
+          ;;
+      esac
       base="${name%%\[*}"
+      inst=""
+      if [ "$name" = "$base" ]; then
+        # Unqualified name: any ']' is an unbalanced bracket.
+        case "$name" in
+          *"]"*)
+            valid=0
+            ;;
+        esac
+      else
+        # Bracket-qualified name: the base must be bracket-free before the '[',
+        # the name must end with the closing ']', the qualifier between the
+        # brackets must be non-empty and free of further brackets.
+        case "$base" in
+          *"]"*)
+            valid=0
+            ;;
+        esac
+        if [ "$name" = "${name%\]}" ]; then
+          valid=0
+        fi
+        inst="${name#*\[}"
+        inst="${inst%\]}"
+        case "$inst" in
+          ""|*"["*|*"]"*)
+            valid=0
+            ;;
+        esac
+      fi
+      if [ "$valid" -eq 0 ]; then
+        dropped="${dropped}${dropped:+ }${name}"
+        continue
+      fi
       if ! "$PMINFO" "$base" >/dev/null 2>&1; then
         dropped="${dropped}${dropped:+ }${name}"
         continue
       fi
-      case "$name" in
-        *\[*\])
-          # Instance-qualified name (e.g. disk.dev.read[nvme0n1]): pmdumptext
-          # resolves the full "metric[instance]" name, so the configured instance
-          # must also be reported for the base metric — pminfo -f lists it as
-          # inst [N or "instance"] — otherwise the name is dropped too.
-          inst="${name#*\[}"
-          inst="${inst%\]}"
-          if [ -n "$inst" ] \
-            && "$PMINFO" -f "$base" 2>/dev/null | grep -Fq "\"${inst}\""; then
-            available="${available}${available:+ }${name}"
-          else
-            dropped="${dropped}${dropped:+ }${name}"
-          fi
-          ;;
-        *)
-          available="${available}${available:+ }${name}"
-          ;;
-      esac
+      if [ "$name" = "$base" ]; then
+        printf '%s\n' "$name"
+        kept=$((kept + 1))
+        continue
+      fi
+      # Instance-qualified name (e.g. disk.dev.read[nvme0n1]): pmdumptext
+      # resolves the full "metric[instance]" name, so the configured instance
+      # must also be reported for the base metric — pminfo -f lists it as
+      # inst [N or "instance"] — otherwise the name is dropped too.
+      if "$PMINFO" -f "$base" 2>/dev/null | grep -Fq "\"${inst}\""; then
+        printf '%s\n' "$name"
+        kept=$((kept + 1))
+      else
+        dropped="${dropped}${dropped:+ }${name}"
+      fi
     done
     if [ -n "$dropped" ]; then
-      echo "PCP metrics or instances unavailable on this host, dropped from capture: ${dropped}" >&2
+      echo "PCP metrics malformed or unavailable on this host, dropped from capture: ${dropped}" >&2
     fi
-    if [ -z "$available" ]; then
+    if [ "$kept" -eq 0 ]; then
       echo "none of the configured PCP metrics resolve on this host — refusing to start an empty sampler" >&2
       exit 1
     fi
-    printf '%s\n' "$available"
   args:
     executable: /bin/bash
   register: _pcp_resolvable_metrics
@@ -87,7 +126,9 @@
 - name: Restrict the pmdumptext capture list to resolvable metrics
   when: pcp_capture_enable | default(true) | bool
   ansible.builtin.set_fact:
-    _metrics_pmdumptext_names: "{{ _pcp_resolvable_metrics.stdout.split() }}"
+    # stdout_lines carries one validated name per line; splitting the raw
+    # stdout on all whitespace would corrupt any name with internal spaces.
+    _metrics_pmdumptext_names: "{{ _pcp_resolvable_metrics.stdout_lines }}"
   changed_when: false
 
 - name: Start PCP pmdumptext during benchmark window
@@ -116,4 +157,15 @@
       {{ _metrics_pmdumptext_names | map('quote') | join(' ') }} \
       > "{{ _metrics_samples_remote_path }}" 2>&1 &
     echo $! > "{{ _metrics_pmdumptext_pidfile }}"
+    # A pmdumptext that aborts during startup (unresolvable name, dead pmcd)
+    # must fail the play instead of silently losing the capture while the
+    # playbook stays green. Give it a moment to resolve its metric list, then
+    # check the pidfile pid for liveness.
+    sleep 2
+    pid=$(cat "{{ _metrics_pmdumptext_pidfile }}" 2>/dev/null || true)
+    if [ -z "$pid" ] || ! kill -0 "$pid" 2>/dev/null; then
+      echo "pmdumptext exited right after startup — last sampler output:" >&2
+      tail -n 20 "{{ _metrics_samples_remote_path }}" >&2 2>/dev/null || true
+      exit 1
+    fi
   changed_when: true
