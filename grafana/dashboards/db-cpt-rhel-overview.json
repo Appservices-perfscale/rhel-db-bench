@@ -1261,10 +1261,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_read_iops_avg\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN bench_read_iops_avg END) AS \"avg Read IOPS (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN bench_read_iops_avg END) AS \"avg Read IOPS (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
+          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_read_iops_avg\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n    AND NOT bench_has_legacy_disk_iops_estimate\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN bench_read_iops_avg END) AS \"avg Read IOPS (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN bench_read_iops_avg END) AS \"avg Read IOPS (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
           "refId": "A"
         }
       ],
+      "description": "Average read IOPS from real disk.all.* operation counters. Runs flagged bench_has_legacy_disk_iops_estimate (pre-#10 divided-by-4 estimates) are filtered out.",
       "title": "Avg Read IOPS vs VU",
       "type": "barchart"
     },
@@ -1901,10 +1902,11 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_write_iops_avg\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN bench_write_iops_avg END) AS \"avg Write IOPS (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN bench_write_iops_avg END) AS \"avg Write IOPS (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
+          "rawSql": "WITH picked AS (\n  SELECT DISTINCT ON (virtual_users::int, bench_rhel_release)\n    virtual_users::int AS vu,\n    bench_rhel_release,\n    bench_write_iops_avg\n  FROM db_cpt_rhel_runs_v\n  WHERE $__timeFilter(run_started)\n    AND hardware ~* '${hardware:regex}'\n    AND bench_rhel_family ~ '${rhel_family:regex}'\n    AND virtual_users::text ~ '${virtual_users:regex}'\n    AND bench_rhel_release IN ('${baseline_rhel}', '${compare_rhel}')\n    AND NOT bench_has_legacy_disk_iops_estimate\n  ORDER BY virtual_users::int, bench_rhel_release, run_started DESC\n)\nSELECT\n  vu::text AS \"Virtual Users\",\n  max(CASE WHEN bench_rhel_release = '${baseline_rhel}' THEN bench_write_iops_avg END) AS \"avg Write IOPS (baseline ${baseline_rhel})\",\n  max(CASE WHEN bench_rhel_release = '${compare_rhel}' THEN bench_write_iops_avg END) AS \"avg Write IOPS (compare ${compare_rhel})\"\nFROM picked\nGROUP BY vu\nORDER BY vu",
           "refId": "A"
         }
       ],
+      "description": "Average write IOPS from real disk.all.* operation counters. Runs flagged bench_has_legacy_disk_iops_estimate (pre-#10 divided-by-4 estimates) are filtered out.",
       "title": "Avg Write IOPS vs VU",
       "type": "barchart"
     },
@@ -2213,10 +2215,11 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT run_started AS time, bench_disk_read_avg_kbps AS \"Read KB/s\", bench_disk_write_avg_kbps AS \"Write KB/s\", bench_disk_total_avg_kbps AS \"Total KB/s\"\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\nORDER BY run_started",
+          "rawSql": "SELECT run_started AS time, bench_disk_read_avg_kbps AS \"Read KB/s\", bench_disk_write_avg_kbps AS \"Write KB/s\", bench_disk_total_avg_kbps AS \"Total KB/s\"\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND NOT bench_has_legacy_disk_iops_estimate\nORDER BY run_started",
           "refId": "A"
         }
       ],
+      "description": "True KB/s from disk.*_bytes rates. Runs flagged bench_has_legacy_disk_iops_estimate (whose pre-#10 kbps values were actually ops/s) are filtered out; runs without *_bytes data report no value.",
       "title": "Bench disk throughput",
       "type": "timeseries"
     },
@@ -2624,10 +2627,11 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT run_started AS time, client_disk_read_avg_kbps AS \"Read KB/s\", client_disk_write_avg_kbps AS \"Write KB/s\", client_disk_total_avg_kbps AS \"Total KB/s\"\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\nORDER BY run_started",
+          "rawSql": "SELECT run_started AS time, client_disk_read_avg_kbps AS \"Read KB/s\", client_disk_write_avg_kbps AS \"Write KB/s\", client_disk_total_avg_kbps AS \"Total KB/s\"\nFROM db_cpt_rhel_runs_v\nWHERE $__timeFilter(run_started)\n  AND hardware ~* '${hardware:regex}'\n  AND bench_rhel_family ~ '${rhel_family:regex}'\n  AND NOT client_has_legacy_disk_iops_estimate\nORDER BY run_started",
           "refId": "A"
         }
       ],
+      "description": "True KB/s from disk.*_bytes rates. Runs flagged client_has_legacy_disk_iops_estimate (whose pre-#10 kbps values were actually ops/s) are filtered out; runs without *_bytes data report no value.",
       "title": "Client disk throughput",
       "type": "timeseries"
     },

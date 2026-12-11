@@ -40,7 +40,10 @@ Runs captured before the PCP disk-unit fix (#10) store legacy `avg_iops_estimate
 summary keys, and their `avg_disk_*_kbps` values were actually ops/s (mislabeled).
 Post-fix runs emit real `avg_read_iops` / `avg_write_iops` / `avg_total_iops` (ops/s)
 and true KB/s throughput from the `disk.*_bytes` counters, plus a
-`schema_version` marker (2) in each monitoring summary block.
+`schema_version` marker (2) in each monitoring summary block. Runs captured
+without the `*_bytes` counters (count-only captures) emit `null` throughput
+summary fields instead of zeros, so throughput panels show no data rather than
+fake zero traffic.
 
 The view handles both eras:
 
@@ -49,7 +52,9 @@ The view handles both eras:
   divided-by-4 estimates).
 - `bench_has_legacy_disk_iops_estimate` / `client_has_legacy_disk_iops_estimate`
   mark rows whose disk throughput/IOPS columns come from the pre-cutover units,
-  so dashboards can annotate or filter them when mixing eras in one panel.
+  so dashboards can annotate or filter them when mixing eras in one panel. The
+  shipped dashboard filters these rows out of its IOPS and disk-throughput
+  panels, so pre-cutover values never mix with post-fix ones.
 
 ## Getting data in
 

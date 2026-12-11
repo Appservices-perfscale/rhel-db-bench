@@ -91,6 +91,8 @@ class PcpDiskSeriesUnitsTest(unittest.TestCase):
         )
 
         self.assertEqual(summary["sample_count_valid_disk"], 2)
+        # Documented era marker: downstream consumers branch on schema_version.
+        self.assertEqual(summary["schema_version"], 2)
         self.assertEqual(summary["max_disk_read_kbps"], 2048.0)
         self.assertEqual(summary["avg_disk_read_kbps"], 2024.0)
         self.assertEqual(summary["p95_disk_read_kbps"], 2045.6)
@@ -160,15 +162,21 @@ class PcpDiskCountOnlyLogTest(unittest.TestCase):
         )
 
         self.assertEqual(summary["sample_count_valid_disk"], 2)
+        # Documented era marker: downstream consumers branch on schema_version.
+        self.assertEqual(summary["schema_version"], 2)
         self.assertEqual(summary["avg_read_iops"], 500.0)
         self.assertEqual(summary["avg_write_iops"], 2750.0)
         self.assertEqual(summary["avg_total_iops"], 3250.0)
-        # Without *_bytes series the throughput summary fields stay at 0.0
-        # (not absent), so the Grafana view renders 0 rather than NULL
-        # for re-processed old captures.
-        self.assertEqual(summary["avg_disk_read_kbps"], 0.0)
-        self.assertEqual(summary["avg_disk_write_kbps"], 0.0)
-        self.assertEqual(summary["avg_disk_total_kbps"], 0.0)
+        # Without *_bytes series there is no throughput data: the kbps summary
+        # fields are emitted as null (not 0.0), so the Grafana view renders no
+        # data instead of fake zero throughput for re-processed old captures.
+        self.assertIsNone(summary["avg_disk_read_kbps"])
+        self.assertIsNone(summary["avg_disk_write_kbps"])
+        self.assertIsNone(summary["avg_disk_total_kbps"])
+        self.assertIsNone(summary["max_disk_read_kbps"])
+        self.assertIsNone(summary["p95_disk_read_kbps"])
+        self.assertIsNone(summary["p95_disk_write_kbps"])
+        self.assertIsNone(summary["p95_disk_total_kbps"])
 
         dev = summary["disk_devices"]["nvme0n1"]
         self.assertEqual(dev["avg_read_iops"], 500.0)
