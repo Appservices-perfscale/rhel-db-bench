@@ -43,6 +43,15 @@ class PcpMemoryConversionTest(unittest.TestCase):
         self.assertEqual(summary["avg_mem_used_gib"], 145.0)
         self.assertEqual(summary["p95_mem_used_gib"], 149.5)
         self.assertEqual(summary["min_mem_free_gib"], 350.0)
+        # A capture with no disk counter columns at all (CPU/mem-only PCP):
+        # IOPS summary fields must emit null, mirroring the kbps treatment,
+        # so the dashboards render no data instead of fake 0.0 IOPS.
+        self.assertIsNone(summary["max_read_iops"])
+        self.assertIsNone(summary["avg_read_iops"])
+        self.assertIsNone(summary["p95_read_iops"])
+        self.assertIsNone(summary["avg_total_iops"])
+        self.assertIsNone(summary["max_disk_read_kbps"])
+        self.assertEqual(summary["sample_count_valid_disk"], 0)
 
         for sample in samples:
             self.assertLessEqual(sample["mem_used_gib"] + sample["mem_free_gib"], 512.0)

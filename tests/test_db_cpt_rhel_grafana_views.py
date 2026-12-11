@@ -24,6 +24,12 @@ DISK_ERA_COLUMN_RE = re.compile(
     r"\b(bench|client)_(?:disk_(?:read|write|total)_avg_kbps|(?:read_|write_)?iops_avg)\b"
 )
 
+# Every baseline_rhel / compare_rhel occurrence in rawSql, with its optional
+# format suffix ("sqlstring" is the SQL-safe one).
+RELEASE_VARIABLE_RE = re.compile(
+    r"\$\{(?:baseline_rhel|compare_rhel)(?::([a-zA-Z]+))?\}"
+)
+
 
 class GrafanaViewsEraBridgingTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -32,19 +38,39 @@ class GrafanaViewsEraBridgingTest(unittest.TestCase):
     def _assert_sql_shape(self, pattern: str, message: str) -> None:
         self.assertRegex(self.view_sql, re.compile(pattern, re.M), msg=message)
 
-    def test_era_flags_derive_from_legacy_key_presence(self) -> None:
-        # Era detection must test JSON key presence ('?'), not a value cast:
-        # a pre-cutover row may legitimately carry a null legacy estimate.
-        self._assert_sql_shape(
-            r"coalesce\(\s*d\.data->'monitoring'->'bench'\s*\?\s*'avg_iops_estimated'"
-            r"\s*,\s*false\s*\)\s*AS\s*bench_has_legacy_disk_iops_estimate\b",
-            "bench era flag must be presence-based on the legacy key",
-        )
-        self._assert_sql_shape(
-            r"coalesce\(\s*d\.data->'monitoring'->'client'\s*\?\s*'avg_iops_estimated'"
-            r"\s*,\s*false\s*\)\s*AS\s*client_has_legacy_disk_iops_estimate\b",
-            "client era flag must be presence-based on the legacy key",
-        )
+    def _iter_dashboard_raw_sql(self) -> list[str]:
+        """Load the dashboard once and walk it, collecting every rawSql string."""
+        dash = json.loads(DASHBOARD.read_text())
+        sqls: list[str] = []
+
+        def walk(node: object) -> None:
+            if isinstance(node, dict):
+                if "rawSql" in node:
+                    sqls.append(str(node["rawSql"]))
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for item in node:
+                    walk(item)
+
+        walk(dash)
+        return sqls
+
+    def test_era_flags_derive_from_schema_version_absence(self) -> None:
+        # Era detection must key on the schema_version marker (present in every
+        # summary the #10-era converter emits, absent only in pre-#10 rows),
+        # not survival of the legacy 'avg_iops_estimated' key: re-processing an
+        # old report with --base-json deep-merges the new summary over the old
+        # block and keeps stale legacy keys, so key presence would mis-flag a
+        # genuinely post-cutover hybrid row as legacy and hide its real IOPS
+        # from the era-filtered panels.
+        for scope in ("bench", "client"):
+            self._assert_sql_shape(
+                r"coalesce\(\s*NOT\s*\(d\.data->'monitoring'->'%s'\s*\?\s*'schema_version'\)"
+                r"\s*,\s*false\s*\)\s*AS\s*%s_has_legacy_disk_iops_estimate\b"
+                % (scope, scope),
+                "%s era flag must derive from the absence of schema_version" % scope,
+            )
 
     def test_iops_columns_prefer_real_iops_over_legacy_estimates(self) -> None:
         # Fallback precedence: real post-cutover IOPS keys must come first,
@@ -81,20 +107,7 @@ class GrafanaViewsEraBridgingTest(unittest.TestCase):
                 )
 
     def test_dashboard_disk_panels_filter_legacy_era_rows(self) -> None:
-        dash = json.loads(DASHBOARD.read_text())
-        panels: list[str] = []
-
-        def walk(node: object) -> None:
-            if isinstance(node, dict):
-                if "rawSql" in node:
-                    panels.append(str(node["rawSql"]))
-                for value in node.values():
-                    walk(value)
-            elif isinstance(node, list):
-                for item in node:
-                    walk(item)
-
-        walk(dash)
+        panels = self._iter_dashboard_raw_sql()
         checked = 0
         for sql in panels:
             scopes = sorted({m.group(1) for m in DISK_ERA_COLUMN_RE.finditer(sql)})
@@ -113,32 +126,24 @@ class GrafanaViewsEraBridgingTest(unittest.TestCase):
             msg="expected the dashboard to have panels selecting disk-era columns",
         )
 
-    def test_dashboard_escapes_release_variables_in_sql_literals(self) -> None:
+    def test_dashboard_escapes_release_variables_in_raw_sql(self) -> None:
         # baseline_rhel / compare_rhel are query variables populated from the
-        # results database; interpolating them inside single-quoted SQL
-        # literals lets a value with a quote break out of the literal. Every
-        # occurrence must use Grafana's SQL-safe sqlstring variable format.
-        dash = json.loads(DASHBOARD.read_text())
-        offenders: list[str] = []
-
-        def walk(node: object) -> None:
-            if isinstance(node, dict):
-                if "rawSql" in node:
-                    sql = str(node["rawSql"])
-                    for needle in ("'${baseline_rhel}'", "'${compare_rhel}'"):
-                        if needle in sql:
-                            offenders.append(needle)
-                for value in node.values():
-                    walk(value)
-            elif isinstance(node, list):
-                for item in node:
-                    walk(item)
-
-        walk(dash)
+        # results database; interpolating them raw into SQL — inside
+        # single-quoted literals or double-quoted identifiers (column aliases)
+        # — lets a crafted value break out and inject SQL tokens. Every rawSql
+        # occurrence must carry Grafana's SQL-safe sqlstring variable format.
+        # Release labels belong in panel titles, which are inert presentation
+        # text rendered client-side, never in rawSql.
+        offenders = []
+        for sql in self._iter_dashboard_raw_sql():
+            for m in RELEASE_VARIABLE_RE.finditer(sql):
+                if m.group(1) != "sqlstring":
+                    offenders.append(m.group(0))
         self.assertEqual(
             offenders,
             [],
-            msg="rawSql must use ${var:sqlstring}, not quoted plain interpolation",
+            msg="rawSql must use ${var:sqlstring} for release variables, "
+            "found raw occurrences: %s" % sorted(set(offenders)),
         )
 
 

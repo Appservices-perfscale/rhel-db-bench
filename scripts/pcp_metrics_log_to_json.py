@@ -59,6 +59,9 @@ class MetricSummary:
     p95_cpu_sys: float = 0.0
     # Throughput fields stay None (emitted as JSON null) unless disk.all.*_bytes
     # series were captured: count-only captures must not read as zero traffic.
+    # IOPS fields mirror that treatment: a capture without any disk counter
+    # columns (CPU/mem-only PCP, or disk names dropped by the sampler preflight)
+    # must serialize null too, never fake 0.0 IOPS bars in the dashboards.
     max_disk_read_kbps: float | None = None
     avg_disk_read_kbps: float | None = None
     p95_disk_read_kbps: float | None = None
@@ -68,15 +71,15 @@ class MetricSummary:
     max_disk_total_kbps: float | None = None
     avg_disk_total_kbps: float | None = None
     p95_disk_total_kbps: float | None = None
-    max_read_iops: float = 0.0
-    avg_read_iops: float = 0.0
-    p95_read_iops: float = 0.0
-    max_write_iops: float = 0.0
-    avg_write_iops: float = 0.0
-    p95_write_iops: float = 0.0
-    max_total_iops: float = 0.0
-    avg_total_iops: float = 0.0
-    p95_total_iops: float = 0.0
+    max_read_iops: float | None = None
+    avg_read_iops: float | None = None
+    p95_read_iops: float | None = None
+    max_write_iops: float | None = None
+    avg_write_iops: float | None = None
+    p95_write_iops: float | None = None
+    max_total_iops: float | None = None
+    avg_total_iops: float | None = None
+    p95_total_iops: float | None = None
     max_mem_used_gib: float = 0.0
     avg_mem_used_gib: float = 0.0
     p95_mem_used_gib: float = 0.0
