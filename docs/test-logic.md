@@ -175,11 +175,39 @@ We also run a **manual CHECKPOINT** right *before* the test starts (Play 1, step
 
 - **CPU**: `kernel.all.cpu.user`, `kernel.all.cpu.sys`, `kernel.all.cpu.idle`
 - **Memory**: `mem.util.used`, `mem.util.free`
-- **Disk (aggregate)**: `disk.all.read`, `disk.all.write`
-- **Disk (per-device)**: `disk.dev.read[nvme0n1]`, `disk.dev.write[nvme0n1]`, etc.
-- **Network (per-interface)**: `network.interface.in.bytes[eth0]`, `network.interface.out.bytes[eth0]`
+- **Disk (aggregate, IOPS)**: `disk.all.read`, `disk.all.write` — I/O operation
+  counters; pmdumptext rates are ops/s and land in the report as `*_iops`
+- **Disk (aggregate, throughput)**: `disk.all.read_bytes`, `disk.all.write_bytes` —
+  byte counters; rates are bytes/s, converted to KB/s in the report
+- **Disk (per-device)**: `disk.dev.read[nvme0n1]`, `disk.dev.write[nvme0n1]`
+  (ops/s), `disk.dev.read_bytes[nvme0n1]`, `disk.dev.write_bytes[nvme0n1]` (KB/s), etc.
+- **Network (per-interface)**: `network.interface.in.bytes[eth0]`, `network.interface.out.bytes[eth0]` (KB/s)
 
 These end up in the JSON report so you can correlate NOPM/TPM with actual resource usage.
+
+### Report JSON schema versioning
+
+The monitoring blocks of the run report / `master.json` are a **versioned contract
+keyed on `schema_version`** — every monitoring summary block written by
+[`scripts/pcp_metrics_log_to_json.py`](../scripts/pcp_metrics_log_to_json.py)
+carries this integer key:
+
+- **`schema_version: 2`** (since the #10 disk-unit fix): disk summary keys are
+  `avg_{read,write,total}_iops` / `max_*` / `p95_*` (real ops/s from the
+  operation counters); sample keys `disk_all_*_iops` (ops/s) and
+  `disk_all_*_kbps` (true KB/s from `disk.all.*_bytes`),
+  `disk_dev_<dev>_{read,write,total}_{iops,kbps}` likewise; throughput and
+  IOPS summary fields are JSON `null` (never `0.0`) when the capture lacks
+  the corresponding disk series.
+- **No `schema_version` key** (legacy, pre-#10 archives): disk values follow
+  the old shape — `avg_*_iops_estimated` summaries (divided-by-4 estimates)
+  and `avg_disk_*_kbps` / disk sample values that are actually ops/s
+  (mislabeled as KB/s).
+
+Out-of-tree consumers of the archived report JSON must branch on
+`schema_version` to tell the two eras apart; the repo's own consumers (the
+views SQL and the Grafana dashboard) do this via the era-flag columns derived
+from the marker (see [grafana.md](grafana.md)).
 
 ---
 
