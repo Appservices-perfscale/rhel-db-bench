@@ -57,15 +57,17 @@ class MetricSummary:
     max_cpu_sys: float = 0.0
     avg_cpu_sys: float = 0.0
     p95_cpu_sys: float = 0.0
-    max_disk_read_kbps: float = 0.0
-    avg_disk_read_kbps: float = 0.0
-    p95_disk_read_kbps: float = 0.0
-    max_disk_write_kbps: float = 0.0
-    avg_disk_write_kbps: float = 0.0
-    p95_disk_write_kbps: float = 0.0
-    max_disk_total_kbps: float = 0.0
-    avg_disk_total_kbps: float = 0.0
-    p95_disk_total_kbps: float = 0.0
+    # Throughput fields stay None (emitted as JSON null) unless disk.all.*_bytes
+    # series were captured: count-only captures must not read as zero traffic.
+    max_disk_read_kbps: float | None = None
+    avg_disk_read_kbps: float | None = None
+    p95_disk_read_kbps: float | None = None
+    max_disk_write_kbps: float | None = None
+    avg_disk_write_kbps: float | None = None
+    p95_disk_write_kbps: float | None = None
+    max_disk_total_kbps: float | None = None
+    avg_disk_total_kbps: float | None = None
+    p95_disk_total_kbps: float | None = None
     max_read_iops: float = 0.0
     avg_read_iops: float = 0.0
     p95_read_iops: float = 0.0
@@ -253,7 +255,9 @@ def _summarize_disk_devices(
             r_avg = sec.get(f"avg_read_{kind}", 0.0)
             w_avg = sec.get(f"avg_write_{kind}", 0.0)
             if f"max_read_{kind}" in sec or f"max_write_{kind}" in sec:
-                sec[f"max_total_{kind}"] = round(r_max + w_max, 2)
+                sec[f"max_total_{kind}"] = round(
+                    r_max + w_max, 3 if kind == "kbps" else 2
+                )
                 sec[f"avg_total_{kind}"] = round(r_avg + w_avg, 2)
 
     return out

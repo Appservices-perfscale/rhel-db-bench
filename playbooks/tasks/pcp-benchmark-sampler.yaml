@@ -26,9 +26,10 @@
 
 - name: Keep only PCP-resolvable metrics in the capture list
   # pmdumptext resolves every requested name up front (pmLookupName) and exits if
-  # a single one is unknown (e.g. a PCP/PMDA version lacking the *_bytes metrics),
-  # silently losing the whole capture. Validate with pminfo first and drop the
-  # unavailable names instead; fail loudly when nothing resolves.
+  # a single one is unknown (e.g. a PCP/PMDA version lacking the *_bytes metrics,
+  # or an instance-qualified name whose device/interface does not exist on this
+  # host), silently losing the whole capture. Validate with pminfo first and drop
+  # the unavailable names instead; fail loudly when nothing resolves.
   when: pcp_capture_enable | default(true) | bool
   ansible.builtin.shell: |
     set -euo pipefail
@@ -46,14 +47,32 @@
     dropped=""
     for name in {{ _metrics_pmdumptext_names | map('quote') | join(' ') }}; do
       base="${name%%\[*}"
-      if "$PMINFO" "$base" >/dev/null 2>&1; then
-        available="${available}${available:+ }${name}"
-      else
+      if ! "$PMINFO" "$base" >/dev/null 2>&1; then
         dropped="${dropped}${dropped:+ }${name}"
+        continue
       fi
+      case "$name" in
+        *\[*\])
+          # Instance-qualified name (e.g. disk.dev.read[nvme0n1]): pmdumptext
+          # resolves the full "metric[instance]" name, so the configured instance
+          # must also be reported for the base metric — pminfo -f lists it as
+          # inst [N or "instance"] — otherwise the name is dropped too.
+          inst="${name#*\[}"
+          inst="${inst%\]}"
+          if [ -n "$inst" ] \
+            && "$PMINFO" -f "$base" 2>/dev/null | grep -Fq "\"${inst}\""; then
+            available="${available}${available:+ }${name}"
+          else
+            dropped="${dropped}${dropped:+ }${name}"
+          fi
+          ;;
+        *)
+          available="${available}${available:+ }${name}"
+          ;;
+      esac
     done
     if [ -n "$dropped" ]; then
-      echo "PCP metrics unavailable on this host, dropped from capture: ${dropped}" >&2
+      echo "PCP metrics or instances unavailable on this host, dropped from capture: ${dropped}" >&2
     fi
     if [ -z "$available" ]; then
       echo "none of the configured PCP metrics resolve on this host — refusing to start an empty sampler" >&2
