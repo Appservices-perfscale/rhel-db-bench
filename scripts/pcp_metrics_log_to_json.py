@@ -24,8 +24,8 @@ from typing import Any, Iterable
 
 # Without --raw, pmdumptext scales space metrics to canonical bytes.
 BYTES_PER_GIB = 1024 * 1024 * 1024
-# pmdumptext rates for disk.*(read|write) are I/O operations/s (ops).
-# Throughput comes from the separate disk.*(read|write)_bytes counters (bytes/s).
+# pmdumptext rates for disk.*(read|write) are I/O operations/s (ops);
+# rates for network/disk *_bytes metrics are bytes/s, stored as KB/s.
 BYTES_PER_KB = 1024.0
 
 
@@ -42,6 +42,9 @@ def _percentile(sorted_vals: list[float], pct: float) -> float:
 
 @dataclass
 class MetricSummary:
+    # Era marker for downstream consumers: 2 = real IOPS from disk.* operation
+    # counters (avg_*_iops keys); absent (pre-2) = legacy avg_*_iops_estimated keys.
+    schema_version: int = 2
     sample_count_valid_cpu: int = 0
     sample_count_valid_disk: int = 0
     sample_count_valid_mem: int = 0
@@ -141,10 +144,6 @@ def _cpu_util_percent(
     return round(user + sys_v, 2)
 
 
-# PCP reports byte rates for network/disk *_bytes metrics; convert to KB/s.
-# disk.*(read|write) without _bytes are I/O operation counters (ops/s), kept as IOPS.
-
-
 def _parse_network_metric(name: str) -> tuple[str, str] | None:
     """If name is network.interface.{in,out}.bytes[iface], return (iface, 'in'|'out')."""
     m = re.match(
@@ -163,10 +162,7 @@ def _network_sample_key(iface: str, direction: str) -> str:
 
 
 def _parse_disk_dev_metric(name: str) -> tuple[str, str, str] | None:
-    """
-    Match disk.dev.{read,write}[dev] (ops/s) or disk.dev.{read,write}_bytes[dev]
-    (bytes/s) and return (devname, 'read'|'write', 'iops'|'kbps').
-    """
+    """Match disk.dev.{read,write}[_bytes][dev]; return (dev, 'read'|'write', 'iops'|'kbps')."""
     m = re.match(
         r"disk\.dev\.(read|write)(_bytes)?\[([^\]]+)\]",
         name.strip(),
@@ -223,10 +219,7 @@ def _summarize_network(
 def _summarize_disk_devices(
     samples: list[dict[str, Any]], metric_names: list[str] | None
 ) -> dict[str, Any]:
-    """
-    Per-device max/avg read/write KB/s (from disk.dev.*_bytes) and IOPS
-    (from disk.dev.* operation counters).
-    """
+    """Per-device max/avg read/write KB/s (disk.dev.*_bytes) and IOPS (disk.dev.*)."""
     if not metric_names:
         return {}
     triples: list[tuple[str, str, str]] = []
@@ -250,7 +243,7 @@ def _summarize_disk_devices(
         if not vals:
             continue
         sec = out.setdefault(dev, {})
-        sec[f"max_{direction}_{kind}"] = round(max(vals), 2)
+        sec[f"max_{direction}_{kind}"] = round(max(vals), 3 if kind == "kbps" else 2)
         sec[f"avg_{direction}_{kind}"] = avg(vals)
 
     for dev, sec in out.items():

@@ -5,6 +5,9 @@ from scripts.pcp_metrics_log_to_json import parse_pmdumptext_log
 
 FIXTURE = Path(__file__).parent / "fixtures" / "pcp-memory-bytes.log"
 DISK_FIXTURE = Path(__file__).parent / "fixtures" / "pcp-disk-rates.log"
+DISK_COUNT_ONLY_FIXTURE = (
+    Path(__file__).parent / "fixtures" / "pcp-disk-count-only.log"
+)
 
 DISK_METRIC_NAMES = [
     "disk.all.read",
@@ -15,6 +18,13 @@ DISK_METRIC_NAMES = [
     "disk.dev.write[nvme0n1]",
     "disk.dev.read_bytes[nvme0n1]",
     "disk.dev.write_bytes[nvme0n1]",
+]
+
+DISK_COUNT_ONLY_METRIC_NAMES = [
+    "disk.all.read",
+    "disk.all.write",
+    "disk.dev.read[nvme0n1]",
+    "disk.dev.write[nvme0n1]",
 ]
 
 
@@ -120,6 +130,52 @@ class PcpDiskSeriesUnitsTest(unittest.TestCase):
             if "iops_estimated" in k
         ]
         self.assertEqual(offenders, [])
+
+
+class PcpDiskCountOnlyLogTest(unittest.TestCase):
+    """Old-style captures without *_bytes metrics: IOPS only, no throughput."""
+
+    def test_count_only_log_parses_to_iops_only(self) -> None:
+        samples, summary = parse_pmdumptext_log(
+            DISK_COUNT_ONLY_FIXTURE, DISK_COUNT_ONLY_METRIC_NAMES
+        )
+
+        self.assertEqual(len(samples), 2)
+        # Count-rate series are kept as IOPS; no kbps sample keys are fabricated.
+        for sample in samples:
+            self.assertFalse(
+                [k for k in sample if "kbps" in k],
+                f"unexpected throughput sample keys: {[k for k in sample if 'kbps' in k]}",
+            )
+        self.assertEqual(
+            [
+                (
+                    s["disk_all_read_iops"],
+                    s["disk_all_write_iops"],
+                    s["disk_all_total_iops"],
+                )
+                for s in samples
+            ],
+            [(400.0, 2500.0, 2900.0), (600.0, 3000.0, 3600.0)],
+        )
+
+        self.assertEqual(summary["sample_count_valid_disk"], 2)
+        self.assertEqual(summary["avg_read_iops"], 500.0)
+        self.assertEqual(summary["avg_write_iops"], 2750.0)
+        self.assertEqual(summary["avg_total_iops"], 3250.0)
+        # Without *_bytes series the throughput summary fields stay at 0.0
+        # (not absent), so the Grafana view renders 0 rather than NULL
+        # for re-processed old captures.
+        self.assertEqual(summary["avg_disk_read_kbps"], 0.0)
+        self.assertEqual(summary["avg_disk_write_kbps"], 0.0)
+        self.assertEqual(summary["avg_disk_total_kbps"], 0.0)
+
+        dev = summary["disk_devices"]["nvme0n1"]
+        self.assertEqual(dev["avg_read_iops"], 500.0)
+        self.assertEqual(dev["max_total_iops"], 3600.0)
+        self.assertEqual(dev["avg_total_iops"], 3250.0)
+        self.assertNotIn("avg_read_kbps", dev)
+        self.assertNotIn("max_read_kbps", dev)
 
 
 if __name__ == "__main__":

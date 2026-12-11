@@ -24,6 +24,53 @@
     - "{{ _metrics_samples_remote_path }}"
     - "{{ _metrics_pmdumptext_pidfile }}"
 
+- name: Keep only PCP-resolvable metrics in the capture list
+  # pmdumptext resolves every requested name up front (pmLookupName) and exits if
+  # a single one is unknown (e.g. a PCP/PMDA version lacking the *_bytes metrics),
+  # silently losing the whole capture. Validate with pminfo first and drop the
+  # unavailable names instead; fail loudly when nothing resolves.
+  when: pcp_capture_enable | default(true) | bool
+  ansible.builtin.shell: |
+    set -euo pipefail
+    export PATH="/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin"
+    PMINFO=""
+    for c in /usr/bin/pminfo /usr/sbin/pminfo /usr/libexec/pcp/bin/pminfo /usr/lib/pcp/bin/pminfo; do
+      if [ -x "$c" ]; then PMINFO=$c; break; fi
+    done
+    if [ -z "${PMINFO:-}" ]; then PMINFO=$(command -v pminfo || true); fi
+    if [ -z "${PMINFO:-}" ]; then
+      echo "pminfo not found — run playbooks/setup.yaml first (pcp)" >&2
+      exit 1
+    fi
+    available=""
+    dropped=""
+    for name in {{ _metrics_pmdumptext_names | map('quote') | join(' ') }}; do
+      base="${name%%\[*}"
+      if "$PMINFO" "$base" >/dev/null 2>&1; then
+        available="${available}${available:+ }${name}"
+      else
+        dropped="${dropped}${dropped:+ }${name}"
+      fi
+    done
+    if [ -n "$dropped" ]; then
+      echo "PCP metrics unavailable on this host, dropped from capture: ${dropped}" >&2
+    fi
+    if [ -z "$available" ]; then
+      echo "none of the configured PCP metrics resolve on this host — refusing to start an empty sampler" >&2
+      exit 1
+    fi
+    printf '%s\n' "$available"
+  args:
+    executable: /bin/bash
+  register: _pcp_resolvable_metrics
+  changed_when: false
+
+- name: Restrict the pmdumptext capture list to resolvable metrics
+  when: pcp_capture_enable | default(true) | bool
+  ansible.builtin.set_fact:
+    _metrics_pmdumptext_names: "{{ _pcp_resolvable_metrics.stdout.split() }}"
+  changed_when: false
+
 - name: Start PCP pmdumptext during benchmark window
   when: pcp_capture_enable | default(true) | bool
   ansible.builtin.shell: |
