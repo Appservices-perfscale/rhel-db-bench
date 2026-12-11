@@ -30,6 +30,16 @@ RELEASE_VARIABLE_RE = re.compile(
     r"\$\{(?:baseline_rhel|compare_rhel)(?::([a-zA-Z]+))?\}"
 )
 
+# Every DB-populated filter variable in rawSql: hardware, rhel_family, and
+# virtual_users are query variables whose options come from the results
+# database — the same attacker-influenced trust class as the release
+# variables — so their occurrences must carry the SQL-safe sqlstring format
+# too ("regex" escapes regex metacharacters but NOT single quotes, so a
+# crafted value could otherwise break out of a single-quoted SQL literal).
+FILTER_VARIABLE_RE = re.compile(
+    r"\$\{(?:hardware|rhel_family|virtual_users)(?::([a-zA-Z]+))?\}"
+)
+
 
 class GrafanaViewsEraBridgingTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -72,9 +82,15 @@ class GrafanaViewsEraBridgingTest(unittest.TestCase):
                 "%s era flag must derive from the absence of schema_version" % scope,
             )
 
-    def test_iops_columns_prefer_real_iops_over_legacy_estimates(self) -> None:
-        # Fallback precedence: real post-cutover IOPS keys must come first,
-        # legacy *_iops_estimated keys only as the fallback, per column.
+    def test_iops_columns_prefer_real_iops_with_era_gated_legacy_fallback(self) -> None:
+        # Fallback precedence: real post-cutover IOPS keys must come first, and
+        # the legacy *_iops_estimated keys must serve only as a fallback gated
+        # on the schema_version marker. An ungated fallback leaks the
+        # divided-by-4 estimate into a schema-2 hybrid row (an old report
+        # re-processed with --base-json where the new capture produced no disk
+        # data: real keys are JSON null, era flag says post-cutover, coalesce
+        # falls through to the stale legacy estimate) — the "real IOPS" panels
+        # would then show the estimate as ops/s instead of no data.
         for scope, alias, real_key, legacy_key in (
             ("bench", "bench_iops_avg", "avg_total_iops", "avg_iops_estimated"),
             ("bench", "bench_read_iops_avg", "avg_read_iops", "avg_read_iops_estimated"),
@@ -84,11 +100,12 @@ class GrafanaViewsEraBridgingTest(unittest.TestCase):
             self._assert_sql_shape(
                 r"coalesce\(\s*"
                 r"d\.data->'monitoring'->'%s'->>'%s'\s*,\s*"
-                r"d\.data->'monitoring'->'%s'->>'%s'\s*"
+                r"CASE WHEN NOT \(d\.data->'monitoring'->'%s' \? 'schema_version'\)\s*"
+                r"THEN d\.data->'monitoring'->'%s'->>'%s' END\s*"
                 r"\)::numeric\s+AS\s*%s\b"
-                % (scope, real_key, scope, legacy_key, alias),
-                "%s must coalesce the real %s key before the legacy %s"
-                % (alias, real_key, legacy_key),
+                % (scope, real_key, scope, scope, legacy_key, alias),
+                "%s must coalesce the real %s key before an era-gated legacy "
+                "%s fallback" % (alias, real_key, legacy_key),
             )
 
     def test_disk_kbps_columns_have_no_zero_fallback(self) -> None:
@@ -144,6 +161,27 @@ class GrafanaViewsEraBridgingTest(unittest.TestCase):
             [],
             msg="rawSql must use ${var:sqlstring} for release variables, "
             "found raw occurrences: %s" % sorted(set(offenders)),
+        )
+
+    def test_dashboard_escapes_db_populated_filter_variables_in_raw_sql(self) -> None:
+        # hardware / rhel_family / virtual_users are query variables populated
+        # from the results database (the same crafted-run-row trust class as
+        # the release variables), so they must use the SQL-safe sqlstring
+        # format too, never the raw or regex formats: :regex escapes regex
+        # metacharacters but not single quotes, so a value with a quote breaks
+        # out of a single-quoted SQL literal. The ANY (ARRAY[...]) predicates
+        # render the quoted values without literal interpolation.
+        offenders = []
+        for sql in self._iter_dashboard_raw_sql():
+            for m in FILTER_VARIABLE_RE.finditer(sql):
+                if m.group(1) != "sqlstring":
+                    offenders.append(m.group(0))
+        self.assertEqual(
+            offenders,
+            [],
+            msg="rawSql must use ${var:sqlstring} for hardware / "
+            "rhel_family / virtual_users, found non-sqlstring "
+            "occurrences: %s" % sorted(set(offenders)),
         )
 
 

@@ -152,6 +152,21 @@ class PcpSamplerValidationTest(unittest.TestCase):
         self.assertEqual(proc.stdout.splitlines(), ["disk.all.read"])
         self.assertIn("PCP_METRIC_DROPPED: disk.dev.read[sdb]", proc.stderr)
 
+    def test_numeric_instance_ids_are_accepted(self) -> None:
+        # A numeric instance qualifier (e.g. disk.dev.read[0] selected via the
+        # pcp_pmdumptext_metrics override) is a valid pmdumptext metric-spec
+        # form: pminfo -f lists each instance as 'inst [N or "name"]', so the
+        # check must accept the numeric-id form too, not only the quoted-name
+        # form — otherwise numeric qualifiers would always be dropped and the
+        # capture would be silently incomplete.
+        proc = _run_validation(["disk.dev.read[0]", "disk.dev.read[7]", "mem.util.used"])
+
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr)
+        self.assertEqual(
+            proc.stdout.splitlines(), ["disk.dev.read[0]", "mem.util.used"]
+        )
+        self.assertIn("PCP_METRIC_DROPPED: disk.dev.read[7]", proc.stderr)
+
 
 class PcpSamplerTaskShapeTest(unittest.TestCase):
     def setUp(self) -> None:
