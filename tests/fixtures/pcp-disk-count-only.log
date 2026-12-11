@@ -1,0 +1,7 @@
+# pmdumptext disk counter-only sample log, as captured by runs whose PCP/PMDA
+# lacks the *_bytes metrics (old captures): no throughput columns exist at all.
+#   disk.all.read / disk.all.write             -> I/O operations/s (count metrics)
+#   disk.dev.read[nvme0n1] / disk.dev.write[nvme0n1] -> operations/s
+# Columns are tab-separated, one sample per line.
+Thu Oct 22 06:12:13 2026	400.0	2500.0	400.0	2500.0
+Thu Oct 22 06:12:17 2026	600.0	3000.0	600.0	3000.0

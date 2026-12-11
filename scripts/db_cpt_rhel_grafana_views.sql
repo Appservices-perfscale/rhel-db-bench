@@ -41,9 +41,22 @@ SELECT
     (d.data->'monitoring'->'bench'->>'avg_disk_total_kbps')::numeric AS bench_disk_total_avg_kbps,
     -- Disk totals: *_kbps come from disk.all.*_bytes rates (bytes/s -> KB/s);
     -- *_iops come from disk.all.read|write operation counter rates (ops/s).
-    (d.data->'monitoring'->'bench'->>'avg_total_iops')::numeric AS bench_iops_avg,
-    (d.data->'monitoring'->'bench'->>'avg_read_iops')::numeric AS bench_read_iops_avg,
-    (d.data->'monitoring'->'bench'->>'avg_write_iops')::numeric AS bench_write_iops_avg,
+    -- Rows captured before the #10 disk-unit fix only carry legacy *_iops_estimated
+    -- keys (divided-by-4 estimates) and avg_disk_*_kbps values that were actually
+    -- ops/s; the flag lets dashboards annotate or filter those pre-cutover rows.
+    coalesce(d.data->'monitoring'->'bench' ? 'avg_iops_estimated', false) AS bench_has_legacy_disk_iops_estimate,
+    coalesce(
+        d.data->'monitoring'->'bench'->>'avg_total_iops',
+        d.data->'monitoring'->'bench'->>'avg_iops_estimated'
+    )::numeric AS bench_iops_avg,
+    coalesce(
+        d.data->'monitoring'->'bench'->>'avg_read_iops',
+        d.data->'monitoring'->'bench'->>'avg_read_iops_estimated'
+    )::numeric AS bench_read_iops_avg,
+    coalesce(
+        d.data->'monitoring'->'bench'->>'avg_write_iops',
+        d.data->'monitoring'->'bench'->>'avg_write_iops_estimated'
+    )::numeric AS bench_write_iops_avg,
     (
         SELECT coalesce(sum((value->>'avg_in_kbps')::numeric), 0)
         FROM jsonb_each(
@@ -72,7 +85,11 @@ SELECT
     (d.data->'monitoring'->'client'->>'avg_disk_read_kbps')::numeric AS client_disk_read_avg_kbps,
     (d.data->'monitoring'->'client'->>'avg_disk_write_kbps')::numeric AS client_disk_write_avg_kbps,
     (d.data->'monitoring'->'client'->>'avg_disk_total_kbps')::numeric AS client_disk_total_avg_kbps,
-    (d.data->'monitoring'->'client'->>'avg_total_iops')::numeric AS client_iops_avg,
+    coalesce(d.data->'monitoring'->'client' ? 'avg_iops_estimated', false) AS client_has_legacy_disk_iops_estimate,
+    coalesce(
+        d.data->'monitoring'->'client'->>'avg_total_iops',
+        d.data->'monitoring'->'client'->>'avg_iops_estimated'
+    )::numeric AS client_iops_avg,
     (
         SELECT coalesce(sum((value->>'avg_in_kbps')::numeric), 0)
         FROM jsonb_each(

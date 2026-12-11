@@ -34,6 +34,23 @@ psql -h HOST -U USER -d DATABASE -f scripts/db_cpt_rhel_grafana_views.sql
 | **SUT / client** | PCP CPU, memory, disk, net from archived runs |
 | **Run history** | Full table including empty/`FAIL`/`PASS` results |
 
+## Disk metrics unit cutover
+
+Runs captured before the PCP disk-unit fix (#10) store legacy `avg_iops_estimated`
+summary keys, and their `avg_disk_*_kbps` values were actually ops/s (mislabeled).
+Post-fix runs emit real `avg_read_iops` / `avg_write_iops` / `avg_total_iops` (ops/s)
+and true KB/s throughput from the `disk.*_bytes` counters, plus a
+`schema_version` marker (2) in each monitoring summary block.
+
+The view handles both eras:
+
+- The IOPS view columns fall back to the legacy `*_iops_estimated` keys for
+  pre-cutover rows (relative comparisons stay usable; absolute values are
+  divided-by-4 estimates).
+- `bench_has_legacy_disk_iops_estimate` / `client_has_legacy_disk_iops_estimate`
+  mark rows whose disk throughput/IOPS columns come from the pre-cutover units,
+  so dashboards can annotate or filter them when mixing eras in one panel.
+
 ## Getting data in
 
 `site.yml` uploads automatically when `archive_cfg.yaml` + `PGPASSWORD` are set.
