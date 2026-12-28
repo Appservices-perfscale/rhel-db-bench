@@ -1,8 +1,15 @@
 ---
+# Collections are installed from their upstream GitHub repos at pinned tags
+# instead of galaxy.ansible.com, so container builds don't depend on Galaxy
+# availability (Galaxy 503 outages broke Konflux builds).
+# Pins must stay compatible with the image's ansible-core (2.15 on UBI9 / Python 3.9).
 collections:
-  - name: community.postgresql
-    version: ">=3.4.0"
-  - name: community.general
-    version: ">=8.0.0"
-  - name: ansible.posix
-    version: ">=1.5.0"
+  - name: https://github.com/ansible-collections/community.postgresql.git
+    type: git
+    version: 3.14.0
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 10.7.0
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: 1.6.2
