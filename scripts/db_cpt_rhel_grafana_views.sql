@@ -39,9 +39,37 @@ SELECT
     (d.data->'monitoring'->'bench'->>'avg_disk_read_kbps')::numeric AS bench_disk_read_avg_kbps,
     (d.data->'monitoring'->'bench'->>'avg_disk_write_kbps')::numeric AS bench_disk_write_avg_kbps,
     (d.data->'monitoring'->'bench'->>'avg_disk_total_kbps')::numeric AS bench_disk_total_avg_kbps,
-    (d.data->'monitoring'->'bench'->>'avg_iops_estimated')::numeric AS bench_iops_avg,
-    (d.data->'monitoring'->'bench'->>'avg_read_iops_estimated')::numeric AS bench_read_iops_avg,
-    (d.data->'monitoring'->'bench'->>'avg_write_iops_estimated')::numeric AS bench_write_iops_avg,
+    -- Disk totals: *_kbps come from disk.all.*_bytes rates (bytes/s -> KB/s);
+    -- *_iops come from disk.all.read|write operation counter rates (ops/s).
+    -- Era detection uses the schema_version marker, not survival of the legacy
+    -- avg_iops_estimated key: re-processing an old report with --base-json
+    -- deep-merges the new summary over the old one and can leave stale legacy
+    -- keys next to real avg_*_iops keys, so key presence would mis-flag such a
+    -- genuinely post-cutover hybrid row as legacy and hide its real IOPS from
+    -- the era-filtered panels. schema_version is present in every summary the
+    -- #10-era converter emits and absent only in pre-#10 rows. The legacy
+    -- *_iops_estimated fallback below is gated on the same marker: it serves
+    -- only genuinely pre-cutover rows. A schema-2 hybrid row — an old report
+    -- re-processed with --base-json where the new capture produced no disk
+    -- counter data — deep-merges to real summary keys that are JSON null next
+    -- to the stale legacy keys, and must render SQL NULL (no data), never the
+    -- pre-cutover divided-by-4 estimate dressed up as ops/s.
+    coalesce(NOT (d.data->'monitoring'->'bench' ? 'schema_version'), false) AS bench_has_legacy_disk_iops_estimate,
+    coalesce(
+        d.data->'monitoring'->'bench'->>'avg_total_iops',
+        CASE WHEN NOT (d.data->'monitoring'->'bench' ? 'schema_version')
+            THEN d.data->'monitoring'->'bench'->>'avg_iops_estimated' END
+    )::numeric AS bench_iops_avg,
+    coalesce(
+        d.data->'monitoring'->'bench'->>'avg_read_iops',
+        CASE WHEN NOT (d.data->'monitoring'->'bench' ? 'schema_version')
+            THEN d.data->'monitoring'->'bench'->>'avg_read_iops_estimated' END
+    )::numeric AS bench_read_iops_avg,
+    coalesce(
+        d.data->'monitoring'->'bench'->>'avg_write_iops',
+        CASE WHEN NOT (d.data->'monitoring'->'bench' ? 'schema_version')
+            THEN d.data->'monitoring'->'bench'->>'avg_write_iops_estimated' END
+    )::numeric AS bench_write_iops_avg,
     (
         SELECT coalesce(sum((value->>'avg_in_kbps')::numeric), 0)
         FROM jsonb_each(
@@ -70,7 +98,14 @@ SELECT
     (d.data->'monitoring'->'client'->>'avg_disk_read_kbps')::numeric AS client_disk_read_avg_kbps,
     (d.data->'monitoring'->'client'->>'avg_disk_write_kbps')::numeric AS client_disk_write_avg_kbps,
     (d.data->'monitoring'->'client'->>'avg_disk_total_kbps')::numeric AS client_disk_total_avg_kbps,
-    (d.data->'monitoring'->'client'->>'avg_iops_estimated')::numeric AS client_iops_avg,
+    coalesce(NOT (d.data->'monitoring'->'client' ? 'schema_version'), false) AS client_has_legacy_disk_iops_estimate,
+    -- Same era-gated fallback as the bench columns: the legacy estimate only
+    -- applies to pre-cutover (schema_version-absent) rows.
+    coalesce(
+        d.data->'monitoring'->'client'->>'avg_total_iops',
+        CASE WHEN NOT (d.data->'monitoring'->'client' ? 'schema_version')
+            THEN d.data->'monitoring'->'client'->>'avg_iops_estimated' END
+    )::numeric AS client_iops_avg,
     (
         SELECT coalesce(sum((value->>'avg_in_kbps')::numeric), 0)
         FROM jsonb_each(
